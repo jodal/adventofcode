@@ -1,20 +1,21 @@
 Day02 := [].{
-	one : Str -> Try(Str, [UnknownColor(U8), KeyNotFound])
+	one : Str -> Try(Str, [UnknownColor(Str)])
 	one = |input| {
 		program = parse(input)?
-		distance = total_distance(program)?
+		distance = total_distance(program)
 		Ok(distance.to_str())
 	}
+	expect one("rx") == Err(UnknownColor("x"))
 	expect one("obbvb")? == "16"
 	expect one("roygbv")? == "11"
 	expect one("vbgyor")? == "30"
 	expect one("vvvvvv")? == "35"
 
-	two : Str -> Try(Str, [UnknownColor(U8), KeyNotFound])
+	two : Str -> Try(Str, [UnknownColor(Str)])
 	two = |input| {
 		program = parse(input)?
-		rearranged = rearrange(program, furthest_first_rank)
-		distance = total_distance(rearranged)?
+		rearranged = rearrange_furthest_first(program)
+		distance = total_distance(rearranged)
 		Ok(distance.to_str())
 	}
 	expect two("rybryb")? == "32"
@@ -25,16 +26,7 @@ Day02 := [].{
 
 Color : [Red, Orange, Yellow, Green, Blue, Violet]
 
-start_color : Color
-start_color = Red
-
-pattern : List(Color)
-pattern = [Red, Orange, Yellow, Green, Blue, Violet]
-
-pattern_index : Dict(Color, U64)
-pattern_index = Dict.from_iter(pattern.iter().with_index().map(|(i, color)| (color, i)))
-
-parse : Str -> Try(List(Color), [UnknownColor(U8)])
+parse : Str -> Try(List(Color), [UnknownColor(Str)])
 parse = |input| {
 	input.trim().to_utf8().map_try(
 		|char| match char {
@@ -44,63 +36,68 @@ parse = |input| {
 			'g' => Ok(Green)
 			'b' => Ok(Blue)
 			'v' => Ok(Violet)
-			a => Err(UnknownColor(a))
+			other => Err(UnknownColor(Str.from_utf8_lossy([other])))
 		},
 	)
 }
 
-furthest_first_rank : Dict(Color, U64)
-furthest_first_rank = Dict.from_list(
-	pattern
-		.map(
-			|color| {
-				distance = distance_between(pattern_index, start_color, color).ok_or(0)
-				(distance, color)
-			},
-		)
-		.sort_by_reversed(|(distance, _)| distance)
-		.map_with_index(|(_, color), index| (color, index)),
-)
+pattern_len = 6
 
-distance_between : Dict(Color, U64), Color, Color -> Try(U64, [KeyNotFound])
-distance_between = |indices, from, to| {
-	from_index = indices.get(from)?
-	to_index = indices.get(to)?
+pattern_index : Color -> U64
+pattern_index = |color| match color {
+	Red => 0
+	Orange => 1
+	Yellow => 2
+	Green => 3
+	Blue => 4
+	Violet => 5
+}
+
+distance_between : Color, Color -> U64
+distance_between = |from, to| {
+	from_index = pattern_index(from)
+	to_index = pattern_index(to)
 	match from_index.order_relative_to(to_index) {
-		Before => Ok(to_index - from_index)
-		Same => Ok(indices.len())
-		After => Ok(to_index + indices.len() - from_index)
+		Before => to_index - from_index
+		Same => pattern_len
+		After => to_index + pattern_len - from_index
 	}
 }
-expect distance_between(pattern_index, Red, Red)? == 6
-expect distance_between(pattern_index, Red, Orange)? == 1
-expect distance_between(pattern_index, Red, Yellow)? == 2
-expect distance_between(pattern_index, Orange, Yellow)? == 1
-expect distance_between(pattern_index, Yellow, Orange)? == 5
+expect distance_between(Red, Red) == 6
+expect distance_between(Red, Orange) == 1
+expect distance_between(Red, Yellow) == 2
+expect distance_between(Orange, Yellow) == 1
+expect distance_between(Yellow, Orange) == 5
 
-total_distance : List(Color) -> Try(U64, [KeyNotFound])
+start_color : Color
+start_color = Red
+
+total_distance : List(Color) -> U64
 total_distance = |program| {
-	var $current = start_color
-	var $distance = 0
-	for instruction in program {
-		step = distance_between(pattern_index, $current, instruction)?
-		$current = instruction
-		$distance = $distance + step
-	}
-	Ok($distance)
+	program.fold(
+		{ current: start_color, distance: 0 },
+		|acc, instruction| {
+			current: instruction,
+			distance: acc.distance + distance_between(acc.current, instruction),
+		},
+	).distance
 }
 
-rearrange : List(Color), Dict(Color, U64) -> List(Color)
-rearrange = |program, rank| {
-	program.sort_by(|instruction| rank.get(instruction).ok_or(0))
+## Sort the program so that each instruction moves the robot as far as possible.
+## The puzzle selects again before each move, but one sort from the start color
+## gives the same order: the robot does all instructions of a color in sequence,
+## and the next color in the sorted order is always the furthest remaining one.
+rearrange_furthest_first : List(Color) -> List(Color)
+rearrange_furthest_first = |program| {
+	program.sort_by_reversed(|instruction| distance_between(start_color, instruction))
 }
 expect {
-	actual = rearrange([Red, Yellow, Blue, Red, Yellow, Blue], furthest_first_rank)
+	actual = rearrange_furthest_first([Red, Yellow, Blue, Red, Yellow, Blue])
 	expected = [Red, Red, Blue, Blue, Yellow, Yellow]
 	actual == expected
 }
 expect {
-	actual = rearrange([Violet, Red, Violet, Blue, Violet, Green], furthest_first_rank)
+	actual = rearrange_furthest_first([Violet, Red, Violet, Blue, Violet, Green])
 	expected = [Red, Violet, Violet, Violet, Blue, Green]
 	actual == expected
 }
