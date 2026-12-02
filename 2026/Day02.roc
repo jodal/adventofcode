@@ -1,7 +1,7 @@
 Day02 := [].{
-	one : Str -> Try(Str, [KeyNotFound])
+	one : Str -> Try(Str, [UnknownColor(U8), KeyNotFound])
 	one = |input| {
-		program = input.trim().to_utf8()
+		program = parse(input)?
 		distance = total_distance(program)?
 		Ok(distance.to_str())
 	}
@@ -10,9 +10,9 @@ Day02 := [].{
 	expect one("vbgyor")? == "30"
 	expect one("vvvvvv")? == "35"
 
-	two : Str -> Try(Str, [KeyNotFound])
+	two : Str -> Try(Str, [UnknownColor(U8), KeyNotFound])
 	two = |input| {
-		program = input.trim().to_utf8()
+		program = parse(input)?
 		rearranged = rearrange(program, furthest_first_rank)
 		distance = total_distance(rearranged)?
 		Ok(distance.to_str())
@@ -23,16 +23,31 @@ Day02 := [].{
 	expect two("roygbvroygbvroygbv")? == "103"
 }
 
-Color : U8
+Color : [Red, Orange, Yellow, Green, Blue, Violet]
 
 start_color : Color
-start_color = 'r'
+start_color = Red
 
 pattern : List(Color)
-pattern = "roygbv".to_utf8()
+pattern = [Red, Orange, Yellow, Green, Blue, Violet]
 
 pattern_index : Dict(Color, U64)
 pattern_index = Dict.from_iter(pattern.iter().with_index().map(|(i, color)| (color, i)))
+
+parse : Str -> Try(List(Color), [UnknownColor(U8)])
+parse = |input| {
+	input.trim().to_utf8().map_try(
+		|char| match char {
+			'r' => Ok(Red)
+			'o' => Ok(Orange)
+			'y' => Ok(Yellow)
+			'g' => Ok(Green)
+			'b' => Ok(Blue)
+			'v' => Ok(Violet)
+			a => Err(UnknownColor(a))
+		},
+	)
+}
 
 furthest_first_rank : Dict(Color, U64)
 furthest_first_rank = Dict.from_list(
@@ -57,11 +72,11 @@ distance_between = |indices, from, to| {
 		After => Ok(to_index + indices.len() - from_index)
 	}
 }
-expect distance_between(pattern_index, 'r', 'r')? == 6
-expect distance_between(pattern_index, 'r', 'o')? == 1
-expect distance_between(pattern_index, 'r', 'y')? == 2
-expect distance_between(pattern_index, 'o', 'y')? == 1
-expect distance_between(pattern_index, 'y', 'o')? == 5
+expect distance_between(pattern_index, Red, Red)? == 6
+expect distance_between(pattern_index, Red, Orange)? == 1
+expect distance_between(pattern_index, Red, Yellow)? == 2
+expect distance_between(pattern_index, Orange, Yellow)? == 1
+expect distance_between(pattern_index, Yellow, Orange)? == 5
 
 total_distance : List(Color) -> Try(U64, [KeyNotFound])
 total_distance = |program| {
@@ -80,12 +95,12 @@ rearrange = |program, rank| {
 	program.sort_by(|instruction| rank.get(instruction).ok_or(0))
 }
 expect {
-	actual = rearrange("rybryb".to_utf8(), furthest_first_rank)
-	expected = "rrbbyy".to_utf8()
+	actual = rearrange([Red, Yellow, Blue, Red, Yellow, Blue], furthest_first_rank)
+	expected = [Red, Red, Blue, Blue, Yellow, Yellow]
 	actual == expected
 }
 expect {
-	actual = rearrange("vrvbvg".to_utf8(), furthest_first_rank)
-	expected = "rvvvbg".to_utf8()
+	actual = rearrange([Violet, Red, Violet, Blue, Violet, Green], furthest_first_rank)
+	expected = [Red, Violet, Violet, Violet, Blue, Green]
 	actual == expected
 }
