@@ -10,7 +10,7 @@ main! = |args| {
 	path = Path.from_os_str(arg)
 	input = Path.read_utf8!(path)?
 	(one, two) = match path.filename() {
-		Ok("input01.txt") | Ok("example01.txt") => Day01.solve(input)?
+		Ok("input01.txt") | Ok("example01.txt") => (Day01.one(input)?, Day01.two(input)?)
 		Ok(filename) => return Err(NotSolved(filename))
 		Err(err) => return Err(err)
 	}

@@ -3,35 +3,36 @@ import "example01.txt" as example : Str
 Day01 := [].{
 	ItemID : I16
 
-	solve : Str -> Try((Str, Str), [BadNumStr])
-	solve = |input| {
+	one : Str -> Try(Str, [BadNumStr])
+	one = |input| {
 		ids = input.trim().split_on("\n").map_try(ItemID.from_str)?
+		frequencies = count_frequency(ids)
+		by_frequency = frequencies.to_list().sort_by_reversed(|(_, freq)| freq)
+		top_3_product = by_frequency.take_first(3).fold(1, |acc, (id, _)| acc * id.to_i64())
+		Ok(top_3_product.to_str())
+	}
+	expect one(example)? == "186276"
 
-		counts : Dict(ItemID, I16)
-		counts = ids.fold(
+	two : Str -> Try(Str, [BadNumStr])
+	two = |input| {
+		ids = input.trim().split_on("\n").map_try(ItemID.from_str)?
+		frequencies = count_frequency(ids)
+		by_frequency = frequencies.to_list().sort_by_reversed(|(_, freq)| freq)
+		bottom_3_product = by_frequency.take_last(3).fold(1, |acc, (id, _)| acc * id.to_i64())
+		Ok(bottom_3_product.to_str())
+	}
+	expect two(example)? == "193050"
+
+	count_frequency = |items| {
+		items.fold(
 			Dict.empty(),
-			|acc, id| acc.update(
-				id,
+			|acc, item| acc.update(
+				item,
 				|existing| match existing {
 					Err(Missing) => Ok(1)
 					Ok(value) => Ok(value + 1)
 				},
 			),
 		)
-
-		by_count = counts.to_list().sort_with_reversed(
-			|(_, a), (_, b)| if (a < b)
-				Before
-			else if (a > b)
-				After
-			else Same,
-		)
-
-		one = by_count.take_first(3).fold(1, |acc, (id, _)| acc * id.to_i64())
-		two = by_count.take_last(3).fold(1, |acc, (id, _)| acc * id.to_i64())
-
-		Ok((one.to_str(), two.to_str()))
 	}
-
-	expect solve(example)? == ("186276", "193050")
 }
