@@ -1,3 +1,5 @@
+import Input
+
 Day02 := [].{
 	one : Str -> Try(Str, [UnknownColor(Str)])
 	one = |input| {
@@ -28,7 +30,7 @@ Color : [Red, Orange, Yellow, Green, Blue, Violet]
 
 parse : Str -> Try(List(Color), [UnknownColor(Str)])
 parse = |input| {
-	input.trim().to_utf8().map_try(
+	Input.chars(input).map_try(
 		|char| match char {
 			'r' => Ok(Red)
 			'o' => Ok(Orange)

@@ -1,3 +1,4 @@
+import Input
 import "example01.txt" as example : Str
 
 Day01 := [].{
@@ -26,9 +27,7 @@ ID : I32
 
 parse : Str -> Try(List(ID), [BadInput(Str)])
 parse = |input| {
-	input
-		.trim()
-		.split_on("\n")
+	Input.lines(input)
 		.map_try(|line| ID.from_str(line).map_err(|_| BadInput(line)))
 }
 expect parse("12\nab") == Err(BadInput("ab"))
