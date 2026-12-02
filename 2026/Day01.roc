@@ -1,3 +1,5 @@
+import "example01.txt" as example : Str
+
 Day01 := [].{
 	ItemID : I16
 
@@ -30,4 +32,6 @@ Day01 := [].{
 
 		Ok((one.to_str(), two.to_str()))
 	}
+
+	expect solve(example)? == ("186276", "193050")
 }
