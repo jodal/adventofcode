@@ -1,11 +1,23 @@
 Day02 := [].{
-	waypoints = "roygbv".to_utf8()
-	waypoint_indices = Dict.from_iter(waypoints.iter().with_index().map(|(i, wp)| (wp, i)))
+	pattern = "roygbv".to_utf8()
+	pattern_index = Dict.from_iter(pattern.iter().with_index().map(|(i, color)| (color, i)))
+	start_color = 'r'
+	furthest_first_rank = Dict.from_list(
+		pattern
+			.map(
+				|color| {
+					distance = distance_between(pattern_index, start_color, color).ok_or(0)
+					(distance, color)
+				},
+			)
+			.sort_by_reversed(|(distance, _)| distance)
+			.map_with_index(|(_, color), index| (color, index)),
+	)
 
-	one : Str -> Try(Str, [NotFound])
+	one : Str -> Try(Str, [KeyNotFound])
 	one = |input| {
 		program = input.trim().to_utf8()
-		distance = execute(program)?
+		distance = total_distance(program)?
 		Ok(distance.to_str())
 	}
 	expect one("obbvb")? == "16"
@@ -13,11 +25,11 @@ Day02 := [].{
 	expect one("vbgyor")? == "30"
 	expect one("vvvvvv")? == "35"
 
-	two : Str -> Try(Str, [NotFound])
+	two : Str -> Try(Str, [KeyNotFound])
 	two = |input| {
 		program = input.trim().to_utf8()
-		optimized = optimize(program)?
-		distance = execute(optimized)?
+		rearranged = rearrange(program, furthest_first_rank)
+		distance = total_distance(rearranged)?
 		Ok(distance.to_str())
 	}
 	expect two("rybryb")? == "32"
@@ -25,53 +37,16 @@ Day02 := [].{
 	expect two("groovyyoyo")? == "55"
 	expect two("roygbvroygbvroygbv")? == "103"
 
-	execute : List(U8) -> Try(U64, [NotFound])
-	execute = |program| {
-		var $waypoints = repeat_forever(waypoints).with_index().drop_first(1)
+	total_distance : List(U8) -> Try(U64, [KeyNotFound])
+	total_distance = |program| {
+		var $current = start_color
 		var $distance = 0
-		for next_wp in program {
-			(($distance, _), $waypoints) = advance_to($waypoints, |(_, wp)| wp == next_wp)?
+		for instruction in program {
+			step = distance_between(pattern_index, $current, instruction)?
+			$current = instruction
+			$distance = $distance + step
 		}
 		Ok($distance)
-	}
-
-	optimize : List(U8) -> Try(List(U8), [])
-	optimize = |program| {
-		var $optimized = []
-		var $rest = program
-
-		var $cur = 'r'.U8
-		var $candidates = waypoints
-			.map(
-				|wp| {
-					distance = distance_between(waypoint_indices, $cur, wp).ok_or(0)
-					(distance, wp)
-				},
-			)
-			.sort_by_reversed(|(d, _)| d)
-			.map(|(_, wp)| wp)
-		for candidate in $candidates {
-			condition = |op| op == candidate
-			match $rest.find_first(condition) {
-				Ok(_) => {
-					$optimized = $optimized.concat($rest.keep_if(condition))
-					$rest = $rest.drop_if(condition)
-				}
-				Err(_) => {}
-			}
-		}
-
-		Ok($optimized)
-	}
-	expect {
-		actual = optimize("rybryb".to_utf8())?
-		expected = "rrbbyy".to_utf8()
-		actual == expected
-	}
-	expect {
-		actual = optimize("vrvbvg".to_utf8())?
-		expected = "rvvvbg".to_utf8()
-		actual == expected
 	}
 
 	distance_between : Dict(U8, U64), U8, U8 -> Try(U64, [KeyNotFound])
@@ -84,28 +59,24 @@ Day02 := [].{
 			After => Ok(to_index + indices.len() - from_index)
 		}
 	}
-	expect distance_between(waypoint_indices, 'r', 'r')? == 6
-	expect distance_between(waypoint_indices, 'r', 'o')? == 1
-	expect distance_between(waypoint_indices, 'r', 'y')? == 2
-	expect distance_between(waypoint_indices, 'o', 'y')? == 1
-	expect distance_between(waypoint_indices, 'y', 'o')? == 5
+	expect distance_between(pattern_index, 'r', 'r')? == 6
+	expect distance_between(pattern_index, 'r', 'o')? == 1
+	expect distance_between(pattern_index, 'r', 'y')? == 2
+	expect distance_between(pattern_index, 'o', 'y')? == 1
+	expect distance_between(pattern_index, 'y', 'o')? == 5
 
-	repeat_forever : List(U8) -> Iter(U8)
-	repeat_forever = |input| Iter.custom(
-		{ index: 0 },
-		Err(Unknown),
-		|{ index }| match input.get_wrap(index) {
-			Ok(item) => Ok((item, { index: index + 1 }))
-			Err(ListWasEmpty) => Err(NoMore)
-		},
-	)
-
-	advance_to : Iter(a), (a -> Bool) -> Try((a, Iter(a)), [NotFound])
-	advance_to = |it, condition| {
-		match it.next() {
-			One({ item, rest }) => if (condition(item)) Ok((item, rest)) else advance_to(rest, condition)
-			Skip({ rest }) => advance_to(rest, condition)
-			Done => Err(NotFound)
-		}
+	rearrange : List(U8), Dict(U8, U64) -> List(U8)
+	rearrange = |program, rank| {
+		program.sort_by(|instruction| rank.get(instruction).ok_or(0))
+	}
+	expect {
+		actual = rearrange("rybryb".to_utf8(), furthest_first_rank)
+		expected = "rrbbyy".to_utf8()
+		actual == expected
+	}
+	expect {
+		actual = rearrange("vrvbvg".to_utf8(), furthest_first_rank)
+		expected = "rvvvbg".to_utf8()
+		actual == expected
 	}
 }
