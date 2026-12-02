@@ -22,17 +22,19 @@ Day01 := [].{
 		Ok(bottom_3_product.to_str())
 	}
 	expect two(example)? == "193050"
+}
 
-	count_frequency = |items| {
-		items.fold(
-			Dict.empty(),
-			|acc, item| acc.update(
-				item,
-				|existing| match existing {
-					Err(Missing) => Ok(1)
-					Ok(value) => Ok(value + 1)
-				},
-			),
-		)
-	}
+count_frequency : List(k) -> Dict(k, Dec)
+	where [k.is_eq : k, k -> Bool, k.to_hash : k, Hasher -> Hasher]
+count_frequency = |items| {
+	items.fold(
+		Dict.empty(),
+		|acc, item| acc.update(
+			item,
+			|existing| match existing {
+				Err(Missing) => Ok(1)
+				Ok(value) => Ok(value + 1)
+			},
+		),
+	)
 }
